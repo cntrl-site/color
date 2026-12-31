@@ -82,6 +82,26 @@ describe('CntrlColor', () => {
     const cntrlColor2 = CntrlColor.oklch(0.3, 0.07, 122, 0.5);
     expect(cntrlColor2.toCss()).toBe('rgba(40, 51, 2, 0.5)');
   });
+  it('preserves fractional alpha when mixing rgba colors', () => {
+    const mixed = CntrlColor.rgba(255, 0, 0).mix(CntrlColor.rgba(0, 0, 255, 0), 0.5);
+    expect(mixed.fmt('rgba')).toBe('rgba(128, 0, 128, 0.5)');
+    const transparent = CntrlColor.rgba(0, 0, 0, 0);
+    expect(transparent.mix(CntrlColor.rgba(0, 0, 0, 0.006), 0.5).getAlpha()).toBe(0.003);
+  });
+  it('interpolates hue across zero in both directions', () => {
+    const a = CntrlColor.oklch(0.6, 0.2, 350);
+    const b = CntrlColor.oklch(0.6, 0.2, 10);
+    expect(a.mix(b, 0.5).getOklch().h).toBe(0);
+    expect(a.mix(b, 0.25).getOklch().h).toBe(355);
+    expect(b.mix(a, 0.25).getOklch().h).toBe(5);
+  });
+  it('formats out-of-gamut and fractional channels as bytes', () => {
+    const color = CntrlColor.oklch(0.7, 0.3, 150);
+    expect(color.fmt('rgba')).toBe('rgba(0, 203, 0, 1)');
+    expect(color.fmt('hex')).toBe('#00cb00');
+    expect(CntrlColor.rgba(127.5, 0, 0).fmt('hex')).toBe('#800000');
+    expect(CntrlColor.rgba(-1, 300, 2.5).fmt('rgba')).toBe('rgba(0, 255, 3, 1)');
+  });
   it('mix from current color to provided color in range between 0 - 1', () => {
     const currentColor = 'oklch(30% 0.02 100 / 1)';
     const targetColor = 'oklch(10% 0.01 40 / 0.5)';

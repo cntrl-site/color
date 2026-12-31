@@ -67,7 +67,7 @@ export abstract class CntrlColor {
 
   protected getHex(): string {
     const { r, g, b } = this.getRgba();
-    return '#' + [r, g, b].map(c => c.toString(16).padStart(2, '0')).join('');
+    return '#' + [r, g, b].map(c => toByte(c).toString(16).padStart(2, '0')).join('');
   }
 
   public getAlpha(): number {
@@ -96,7 +96,7 @@ export class RgbaColor extends CntrlColor {
         const { l, c, h, a } = this.getOklch();
         return `oklch(${l * 100}% ${c} ${h} / ${alpha ?? a})`;
       }
-      default: return `rgba(${this.red}, ${this.green}, ${this.blue}, ${alpha ?? this.alpha})`;
+      default: return `rgba(${toByte(this.red)}, ${toByte(this.green)}, ${toByte(this.blue)}, ${alpha ?? this.alpha})`;
     }
   }
 
@@ -135,7 +135,7 @@ export class RgbaColor extends CntrlColor {
     const g = getRangeValue(amount, this.green, targetG);
     const b = getRangeValue(amount, this.blue, targetB);
     const a = getRangeValue(amount, this.alpha, targetA);
-    return CntrlColor.from({ type: 'rgba', r: Math.round(r), g: Math.round(g), b: Math.round(b), a: Math.round(a) });
+    return CntrlColor.from({ type: 'rgba', r: Math.round(r), g: Math.round(g), b: Math.round(b), a });
   }
 }
 
@@ -185,9 +185,9 @@ export class OklchColor extends CntrlColor {
     const { r, g, b } = oklchToRgb(this.lightness, this.chroma, this.hue);
     return {
       type: 'rgba',
-      r: Math.round(r),
-      g: Math.round(g),
-      b: Math.round(b),
+      r: toByte(r),
+      g: toByte(g),
+      b: toByte(b),
       a: this.alpha
     };
   }
@@ -200,10 +200,23 @@ export class OklchColor extends CntrlColor {
     const { l: targetL, c: targetC, h: targetH, a: targetA } = targetColor.getOklch();
     const l = getRangeValue(amount, this.lightness, targetL);
     const c = getRangeValue(amount, this.chroma, targetC);
-    const h = getRangeValue(amount, this.hue, targetH);
+    const start = normalizeHue(this.hue);
+    let delta = normalizeHue(targetH) - start;
+    if (delta > 180) delta -= 360;
+    if (delta < -180) delta += 360;
+    const h = normalizeHue(start + amount * delta);
     const a = getRangeValue(amount, this.alpha, targetA);
     return CntrlColor.from({ type: 'oklch', l, c, h, a: parseFloat(a.toFixed(2)) });
   }
+}
+
+function toByte(channel: number): number {
+  return Math.max(0, Math.min(255, Math.round(channel)));
+}
+
+function normalizeHue(hue: number): number {
+  const angle = hue % 360;
+  return angle < 0 ? angle + 360 : angle;
 }
 
 function parseSource(source: string): CntrlColor {
